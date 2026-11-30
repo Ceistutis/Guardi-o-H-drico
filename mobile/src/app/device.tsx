@@ -40,6 +40,7 @@ export default function ParametrosScreen() {
   };
   const f = form ?? { vazaoMax: '', limiteVazao: '', tempoMax: '', limiteConsumo: '' };
   const muda = (k: string) => (v: string) => setForm({ ...f, [k]: v.replace(',', '.') });
+  const invalido = Object.values(f).some((v) => v.trim() === '' || !Number.isFinite(Number(v)));
   const painel = { borderColor: c.border, backgroundColor: c.backgroundElement };
 
   return (
@@ -57,8 +58,9 @@ export default function ParametrosScreen() {
           <Switch value={auto} onValueChange={setAuto} />
         </View>
       </View>
-      <Botao principal texto="Salvar parâmetros" desativado={fora || !form}
+      <Botao principal texto="Salvar parâmetros" desativado={fora || !form || invalido}
         onPress={() => enviar('config', { ...f, autoFechar: auto ? '1' : '0' })} />
+      {!!form && invalido && <Nota>Preencha todos os campos com números (use ponto ou vírgula).</Nota>}
 
       <Secao>MANUTENÇÃO</Secao>
       <Linha>

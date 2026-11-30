@@ -51,7 +51,9 @@ const INITIAL: Device = {
 // ---------- store único: uma consulta ao ESP alimenta todas as abas ----------
 let state: Device = INITIAL;
 let session: string | null = null;
+let lastSequence = -1;
 let lastSample = 0;
+let inFlight: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setInterval> | null = null;
 
@@ -60,7 +62,13 @@ function set(next: Device) {
   listeners.forEach((l) => l());
 }
 
-export async function refresh() {
+/** Consulta o ESP32. Chamadas simultâneas reaproveitam a consulta em andamento. */
+export function refresh(): Promise<void> {
+  if (!inFlight) inFlight = poll().finally(() => { inFlight = null; });
+  return inFlight;
+}
+
+async function poll() {
   const ctrl = new AbortController();
   const abort = setTimeout(() => ctrl.abort(), 3000);
   try {
@@ -68,7 +76,11 @@ export async function refresh() {
     const d = await r.json();
     const now = Date.now();
     const newSession = d.session_id !== session;
+    const sequence = Number(d.sequence);
+    // Contrato: leitura repetida ou fora de ordem na mesma sessão é descartada.
+    if (!newSession && Number.isFinite(sequence) && sequence < lastSequence) return;
     session = d.session_id;
+    if (Number.isFinite(sequence)) lastSequence = sequence;
     const flow = Number(d.flow_l_min) || 0;
     const volume = Math.round((Number(d.session_volume_l) || 0) * 100) / 100;
 
