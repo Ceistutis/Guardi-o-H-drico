@@ -29,7 +29,7 @@ class FakeEsp:
                     "water_detected": self.alarm, "valve_reported_state": self.valve,
                     "pump_on": True, "alarm": self.alarm, "alarm_cause": "Agua no piso" if self.alarm else "",
                     "low_level": False, "consumption_alert": False, "quality": "good",
-                    "simulated": False, "events": self.events}
+                    "simulated": False, "armed": True, "events": self.events}
         if path == "/api/valvula":
             if params["acao"] == "abrir" and self.alarm:
                 return {"ok": False, "msg": "Rearme o sistema primeiro"}

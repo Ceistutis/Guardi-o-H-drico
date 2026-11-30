@@ -41,4 +41,8 @@ Android 9+ bloqueia HTTP em builds de release.
 
 ```powershell
 npx tsc --noEmit
+npm run lint
+npm test
 ```
+
+Os testes usam Node 24. Contrato e roteiro conjunto: [integração da bancada](../docs/integracao_bancada.md).

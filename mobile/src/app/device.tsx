@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { Botao, Cabecalho, Linha, MONO, Nota, Secao, Tela, hora, humano, useColors } from '@/components/gh';
@@ -20,25 +20,22 @@ export default function ParametrosScreen() {
   const c = useColors();
   const [aviso, setAviso] = useState('');
   const [form, setForm] = useState<Record<string, string> | null>(null);
-  const [auto, setAuto] = useState(true);
+  const [auto, setAuto] = useState<boolean | null>(null);
   const fora = !d.online;
   const err = d.flowError;
-
-  // Preenche o formulário uma vez, com os valores salvos no ESP32.
-  useEffect(() => {
-    if (form || !d.online) return;
-    setForm({
-      vazaoMax: String(d.cfg.vazaoMax), limiteVazao: String(d.cfg.limiteVazao),
-      tempoMax: String(d.cfg.tempoMax), limiteConsumo: String(d.cfg.limiteConsumo),
-    });
-    setAuto(d.cfg.autoFechar);
-  }, [d.online, d.cfg, form]);
 
   const enviar = async (path: string, params?: Record<string, string>) => {
     const r = await sendCommand(path, params);
     setAviso(humano(r.msg));
+    if (path === 'config' && r.ok) { setForm(null); setAuto(null); }
   };
-  const f = form ?? { vazaoMax: '', limiteVazao: '', tempoMax: '', limiteConsumo: '' };
+  // Enquanto não houver edição local, acompanha parâmetros enviados por outro painel.
+  const f = form ?? {
+    vazaoMax: d.online ? String(d.cfg.vazaoMax) : '',
+    limiteVazao: d.online ? String(d.cfg.limiteVazao) : '',
+    tempoMax: d.online ? String(d.cfg.tempoMax) : '',
+    limiteConsumo: d.online ? String(d.cfg.limiteConsumo) : '',
+  };
   const muda = (k: string) => (v: string) => setForm({ ...f, [k]: v.replace(',', '.') });
   const painel = { borderColor: c.border, backgroundColor: c.backgroundElement };
 
@@ -54,11 +51,11 @@ export default function ParametrosScreen() {
         <Campo rotulo="Alerta de consumo da sessão (L)" valor={f.limiteConsumo} onChange={muda('limiteConsumo')} />
         <View style={[styles.campo, { borderColor: c.border, borderBottomWidth: 0 }]}>
           <Text style={[styles.rotulo, { color: c.text }]}>Fechar a válvula por fluxo contínuo</Text>
-          <Switch value={auto} onValueChange={setAuto} />
+          <Switch value={auto ?? d.cfg.autoFechar} onValueChange={setAuto} />
         </View>
       </View>
-      <Botao principal texto="Salvar parâmetros" desativado={fora || !form}
-        onPress={() => enviar('config', { ...f, autoFechar: auto ? '1' : '0' })} />
+      <Botao principal texto="Salvar parâmetros" desativado={fora}
+        onPress={() => enviar('config', { ...f, autoFechar: (auto ?? d.cfg.autoFechar) ? '1' : '0' })} />
 
       <Secao>MANUTENÇÃO</Secao>
       <Linha>
