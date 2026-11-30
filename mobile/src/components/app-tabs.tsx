@@ -1,6 +1,5 @@
 
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
 
 import { useTema } from '@/hooks/use-tema';
 import { Colors } from '@/constants/theme';

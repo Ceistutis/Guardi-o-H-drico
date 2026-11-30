@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "firmware_version": "1.0.0",
+  "device_id": "bancada-principal",
+  "session_id": "3f9a1c0b7d2e4a51",
+  "sequence": 12,
+  "uptime_ms": 12000,
+  "flow_l_min": 4.12,
+  "session_volume_l": 12.348,
+  "water_detected": false,
+  "valve_reported_state": "aberta",
+  "pump_on": true,
+  "alarm": false,
+  "alarm_cause": "",
+  "low_level": false,
+  "consumption_alert": false,
+  "flow_error": false,
+  "needs_rearm": false,
+  "armed": true,
+  "buzzer": false,
+  "continuous_flow_s": 12,
+  "quality": "good",
+  "simulated": true,
+  "cfg": {
+    "limiteVazao": 0.3,
+    "tempoMax": 30,
+    "limiteConsumo": 50,
+    "autoFechar": true,
+    "vazaoMax": 30
+  },
+  "sim": {
+    "torneira": true,
+    "vazamento": false
+  },
+  "events": [
+    {
+      "id": 1,
+      "t": 0,
+      "msg": "Sistema iniciado"
+    },
+    {
+      "id": 2,
+      "t": 1,
+      "msg": "Sistema armado"
+    }
+  ]
+}

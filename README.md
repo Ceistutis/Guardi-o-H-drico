@@ -60,6 +60,9 @@ está em [docs/Guardiao_Hidrico_Documentacao_Tecnica.pdf](docs/Guardiao_Hidrico_
 
 ## Verificação
 
+Veja a [revisão de integração e conexão à bancada](docs/integracao_bancada.md), incluindo
+os limites do dashboard na nuvem e os testes compartilhados com o aplicativo.
+
 ```powershell
 .\.venv\Scripts\python.exe -m unittest          # testes do painel (22)
 cd mobile; npx tsc --noEmit                     # checagem de tipos do app

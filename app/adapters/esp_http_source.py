@@ -8,6 +8,7 @@ from collections import deque
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import threading
 from typing import Callable
 from urllib.error import URLError
@@ -69,6 +70,7 @@ class EspHttpSource:
         self._storage = storage
         self._utc_now = utc_now
         self._lock = threading.RLock()
+        self._io_lock = threading.RLock()
         self._history: deque[TelemetryReading] = deque(maxlen=151)
         self._events: deque[Event] = deque(maxlen=MAX_EVENTS)
         self._condition_events: dict[str, str] = {}  # chave da condição -> event_id ativo
@@ -98,6 +100,10 @@ class EspHttpSource:
             self._stop.wait(POLL_SECONDS)
 
     def poll(self) -> None:
+        with self._io_lock:
+            self._poll()
+
+    def _poll(self) -> None:
         try:
             data = self._fetch("GET", "/api/telemetria", None)
         except (URLError, OSError, ValueError):
@@ -120,18 +126,33 @@ class EspHttpSource:
     def _ingest(self, d: dict) -> None:
         now = self._utc_now()
         try:
-            session, seq = str(d["session_id"]), int(d["sequence"])
-            flow, volume = float(d["flow_l_min"]), float(d["session_volume_l"])
+            if not isinstance(d, dict) or d.get("schema_version") != "1.0":
+                raise ValueError("Contrato incompatível")
+            session, seq = d["session_id"], d["sequence"]
+            flow, volume = d["flow_l_min"], d["session_volume_l"]
             valve = ValveState(d["valve_reported_state"])
+            if (not isinstance(session, str) or not session or type(seq) is not int or seq < 0
+                    or any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in (flow, volume))
+                    or d.get("device_id") != DEVICE_ID or d.get("quality") != "good"
+                    or valve == ValveState.UNKNOWN
+                    or any(type(d.get(k)) is not bool for k in ("water_detected", "simulated", "armed"))):
+                raise ValueError("Telemetria inválida")
+            events = d.get("events", [])
+            if not isinstance(events, list) or any(
+                not isinstance(e, dict) or type(e.get("id")) is not int or e["id"] < 0
+                or not isinstance(e.get("msg"), str) for e in events
+            ):
+                raise ValueError("Eventos inválidos")
         except (KeyError, TypeError, ValueError):
             self._set_available(False)
             return
-        if d.get("device_id") != DEVICE_ID or flow < 0 or volume < 0:
-            return
         if session != self._last_session:  # ESP reiniciou: nova sessão
+            self._history.clear()
+            if self._result and self._result.status == CommandStatus.PENDING:
+                self._result = replace(self._result, status=CommandStatus.FAILED,
+                                       message="ESP32 reiniciou; comando não confirmado.", completed_at_utc=now)
             self._last_session, self._last_sequence, self._last_esp_event = session, -1, 0
         if seq <= self._last_sequence:      # duplicada ou fora de ordem
-            self._set_available(True)
             return
         self._last_sequence = seq
         reading = TelemetryReading(
@@ -156,7 +177,7 @@ class EspHttpSource:
                                       f"{message} ({cause})" if cause else message)
             else:
                 self._clear_condition(key)
-        for ev in d.get("events", []):
+        for ev in sorted(events, key=lambda event: event["id"]):
             if int(ev.get("id", 0)) > self._last_esp_event:
                 self._last_esp_event = int(ev["id"])
                 category, severity = classify(ev.get("msg", ""))
@@ -230,6 +251,11 @@ class EspHttpSource:
                     self._update_event(event_id, EventState.ACKNOWLEDGED)
 
     def send_valve_command(self, command: ValveCommand) -> CommandResult:
+        # No GET started before this command may confirm it after the POST.
+        with self._io_lock:
+            return self._send_valve_command(command)
+
+    def _send_valve_command(self, command: ValveCommand) -> CommandResult:
         with self._lock:
             if self._command and command.command_id == self._command.command_id:
                 return self._result
@@ -259,13 +285,23 @@ class EspHttpSource:
 
     # ---------------- comandos extras da bancada ----------------
     def action(self, path: str, params: dict | None = None) -> tuple[bool, str]:
+        with self._io_lock:
+            return self._action(path, params)
+
+    def _action(self, path: str, params: dict | None = None) -> tuple[bool, str]:
         try:
             resp = self._fetch("POST", path, params)
         except (URLError, OSError, ValueError):
             self._set_available(False)
             return False, "Sem resposta do ESP32; comando não confirmado."
-        self.poll()
-        return bool(resp.get("ok")), str(resp.get("msg", ""))
+        if (not isinstance(resp, dict) or type(resp.get("ok")) is not bool
+                or not isinstance(resp.get("msg"), str)):
+            self._set_available(False)
+            return False, "Resposta inválida do ESP32; comando não confirmado."
+        # Only accepted commands can be confirmed by the following telemetry.
+        if resp["ok"]:
+            self.poll()
+        return resp["ok"], resp["msg"]
 
     def extra(self) -> dict:
         with self._lock:
