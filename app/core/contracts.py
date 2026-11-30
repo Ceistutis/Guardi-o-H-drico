@@ -1,8 +1,16 @@
-from typing import Protocol
+"""Contratos (interfaces) entre a interface e as fontes de dados.
+
+A interface só conhece estes protocolos. Qualquer classe que implemente os métodos
+pode ser usada como fonte, sem herança: a simulação (MockTelemetrySource) e o
+ESP32 real (EspHttpSource).
+"""
+from typing import Protocol, runtime_checkable
+
 from app.core.models import CommandResult, Event, TelemetryReading, ValveCommand
 
 
 class TelemetrySource(Protocol):
+    """Leituras, eventos e comando da válvula: o mínimo que toda fonte oferece."""
     def get_latest(self) -> TelemetryReading | None: ...
     def get_recent_history(self) -> list[TelemetryReading]: ...
     def send_valve_command(self, command: ValveCommand) -> CommandResult: ...
@@ -11,3 +19,10 @@ class TelemetrySource(Protocol):
     def get_events(self) -> list[Event]: ...
     def acknowledge_event(self, event_id: str) -> None: ...
     def is_available(self) -> bool: ...
+
+
+@runtime_checkable
+class BenchControl(Protocol):
+    """Recursos extras da bancada real (ESP32): chave geral, rearme, bomba e parâmetros."""
+    def extra(self) -> dict: ...
+    def action(self, path: str, params: dict | None = None) -> tuple[bool, str]: ...

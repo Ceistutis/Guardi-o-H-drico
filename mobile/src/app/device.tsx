@@ -1,80 +1,113 @@
+import { useEffect, useState } from 'react';
+import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
-import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { Colors } from '@/constants/theme';
+import { Botao, Cabecalho, Linha, MONO, Nota, Secao, Tela, hora, humano, useColors } from '@/components/gh';
+import { ESP_URL, sendCommand, useTelemetry } from '@/hooks/use-telemetry';
 
-export default function DeviceScreen() {
-  const scheme = useColorScheme();
-  const c = Colors[scheme === 'dark' ? 'dark' : 'light'];
+function Campo({ rotulo, valor, onChange }: { rotulo: string; valor: string; onChange: (v: string) => void }) {
+  const c = useColors();
+  return (
+    <View style={[styles.campo, { borderColor: c.border }]}>
+      <Text style={[styles.rotulo, { color: c.text }]}>{rotulo}</Text>
+      <TextInput value={valor} onChangeText={onChange} keyboardType="decimal-pad"
+        style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.background }]} />
+    </View>
+  );
+}
+
+export default function ParametrosScreen() {
+  const d = useTelemetry();
+  const c = useColors();
+  const [aviso, setAviso] = useState('');
+  const [form, setForm] = useState<Record<string, string> | null>(null);
+  const [auto, setAuto] = useState(true);
+  const fora = !d.online;
+  const err = d.flowError;
+
+  // Preenche o formulário uma vez, com os valores salvos no ESP32.
+  useEffect(() => {
+    if (form || !d.online) return;
+    setForm({
+      vazaoMax: String(d.cfg.vazaoMax), limiteVazao: String(d.cfg.limiteVazao),
+      tempoMax: String(d.cfg.tempoMax), limiteConsumo: String(d.cfg.limiteConsumo),
+    });
+    setAuto(d.cfg.autoFechar);
+  }, [d.online, d.cfg, form]);
+
+  const enviar = async (path: string, params?: Record<string, string>) => {
+    const r = await sendCommand(path, params);
+    setAviso(humano(r.msg));
+  };
+  const f = form ?? { vazaoMax: '', limiteVazao: '', tempoMax: '', limiteConsumo: '' };
+  const muda = (k: string) => (v: string) => setForm({ ...f, [k]: v.replace(',', '.') });
+  const painel = { borderColor: c.border, backgroundColor: c.backgroundElement };
 
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: c.background }]}
-      contentContainerStyle={styles.content}
-    >
-      <Text style={[styles.title, { color: c.text }]}>Dispositivo</Text>
-      <Text style={[styles.subtitle, { color: c.textSecondary }]}>
-        Informações do Guardião Hídrico.
-      </Text>
+    <Tela>
+      <Cabecalho device={d} titulo="Parâmetros" />
 
-      <View style={[styles.card, { backgroundColor: c.backgroundElement, borderColor: c.border }]}>
-        <View style={[styles.icon, { backgroundColor: c.backgroundSelected }]}>
-          <Text style={styles.emoji}>📡</Text>
-        </View>
-
-        <Text style={[styles.deviceName, { color: c.text }]}>Guardião Hídrico</Text>
-        <Text style={[styles.deviceId, { color: c.textSecondary }]}>guardiao-001</Text>
-
-        <View style={[styles.badge, { backgroundColor: c.backgroundSelected }]}>
-          <Text style={[styles.badgeText, { color: c.success }]}>
-            ● Online (simulado)
-          </Text>
+      <Secao>PROTEÇÃO · SALVOS NA FLASH DO ESP32</Secao>
+      <View style={[styles.painel, painel]}>
+        <Campo rotulo="Vazão máxima do circuito (L/min)" valor={f.vazaoMax} onChange={muda('vazaoMax')} />
+        <Campo rotulo="Limiar de fluxo (L/min)" valor={f.limiteVazao} onChange={muda('limiteVazao')} />
+        <Campo rotulo="Tempo máximo de fluxo contínuo (s)" valor={f.tempoMax} onChange={muda('tempoMax')} />
+        <Campo rotulo="Alerta de consumo da sessão (L)" valor={f.limiteConsumo} onChange={muda('limiteConsumo')} />
+        <View style={[styles.campo, { borderColor: c.border, borderBottomWidth: 0 }]}>
+          <Text style={[styles.rotulo, { color: c.text }]}>Fechar a válvula por fluxo contínuo</Text>
+          <Switch value={auto} onValueChange={setAuto} />
         </View>
       </View>
+      <Botao principal texto="Salvar parâmetros" desativado={fora || !form}
+        onPress={() => enviar('config', { ...f, autoFechar: auto ? '1' : '0' })} />
 
-      <Text style={[styles.sectionTitle, { color: c.text }]}>
-        Informações técnicas
-      </Text>
+      <Secao>MANUTENÇÃO</Secao>
+      <Linha>
+        <Botao texto={d.pumpOn ? 'Desligar bomba' : 'Ligar bomba'}
+          onPress={() => enviar('bomba', { acao: d.pumpOn ? 'desligar' : 'ligar' })}
+          desativado={fora || !d.armed || err || (!d.pumpOn && (d.alarm || d.lowLevel || d.needsRearm))} />
+        <Botao texto="Zerar volume da sessão" onPress={() => enviar('zerar')} desativado={fora || err} />
+      </Linha>
 
-      <View style={[styles.infoCard, { backgroundColor: c.backgroundElement, borderColor: c.border }]}>
-        <Text style={[styles.label, { color: c.textSecondary }]}>Microcontrolador</Text>
-        <Text style={[styles.value, { color: c.text }]}>ESP32</Text>
-        <View style={[styles.divider, { backgroundColor: c.border }]} />
+      {d.simulated && (
+        <>
+          <Secao>SIMULAÇÃO DE SENSORES · MODO_SIMULACAO 1</Secao>
+          <Linha>
+            <Botao texto={d.sim.torneira ? 'Fechar torneira' : 'Abrir torneira'}
+              onPress={() => enviar('sim', { acao: 'torneira' })} desativado={fora || err} />
+            <Botao texto={d.sim.vazamento ? 'Parar vazamento' : 'Simular vazamento'}
+              onPress={() => enviar('sim', { acao: 'vazamento' })} desativado={fora || err} />
+            <Botao texto="Secar sensor de piso" onPress={() => enviar('sim', { acao: 'secar' })} desativado={fora} />
+            <Botao texto={d.lowLevel ? 'Encher reservatório' : 'Esvaziar reservatório'}
+              onPress={() => enviar('sim', { acao: 'nivel' })} desativado={fora || err} />
+            <Botao texto="Simular sobrevazão" onPress={() => enviar('sim', { acao: 'sobrevazao' })} desativado={fora || err} />
+          </Linha>
+        </>
+      )}
+      {!!aviso && <Nota>{aviso}</Nota>}
 
-        <Text style={[styles.label, { color: c.textSecondary }]}>Sensor de vazão</Text>
-        <Text style={[styles.value, { color: c.text }]}>YF-S201 (planejado)</Text>
-        <View style={[styles.divider, { backgroundColor: c.border }]} />
-
-        <Text style={[styles.label, { color: c.textSecondary }]}>Estado reportado da válvula</Text>
-        <Text style={[styles.value, { color: c.text }]}>Aberta</Text>
-        <View style={[styles.divider, { backgroundColor: c.border }]} />
-
-        <Text style={[styles.label, { color: c.textSecondary }]}>Última comunicação</Text>
-        <Text style={[styles.value, { color: c.text }]}>Dado de demonstração</Text>
+      <Secao>DISPOSITIVO</Secao>
+      <View style={[styles.painel, painel]}>
+        {[
+          ['Endereço', ESP_URL],
+          ['Identificação', d.id],
+          ['Firmware', `${d.firmware || '—'} · ${d.simulated ? 'modo simulação' : 'sensores reais'}`],
+          ['Ligado há', d.online ? `${Math.floor(d.uptimeS / 60)} min` : '—'],
+          ['Última leitura', d.lastSeen ? hora(d.lastSeen) : 'nenhuma'],
+        ].map(([k, v], i, a) => (
+          <View key={k} style={[styles.campo, { borderColor: c.border, borderBottomWidth: i === a.length - 1 ? 0 : 1 }]}>
+            <Text style={[styles.rotulo, { color: c.textSecondary }]}>{k}</Text>
+            <Text style={[styles.mono, { color: c.text }]}>{v}</Text>
+          </View>
+        ))}
       </View>
-
-      <Text style={[styles.disclaimer, { color: c.textSecondary }]}>
-        Nenhum comando físico é enviado nesta versão.
-      </Text>
-    </ScrollView>
+    </Tela>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F7FC' },
-  content: { padding: 22, paddingTop: 30 },
-  title: { fontSize: 28, fontWeight: '700', color: '#153450' },
-  subtitle: { color: '#75869A', marginTop: 8, marginBottom: 24 },
-  card: { borderRadius: 20, padding: 24, alignItems: 'center', borderWidth: 1 },
-  icon: { width: 68, height: 68, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 15 },
-  emoji: { fontSize: 32 },
-  deviceName: { fontSize: 18, fontWeight: '700' },
-  deviceId: { marginTop: 6, fontSize: 12 },
-  badge: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: 20, marginTop: 16 },
-  badgeText: { fontWeight: '600', fontSize: 12 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', marginTop: 28, marginBottom: 14 },
-  infoCard: { borderRadius: 18, padding: 18, borderWidth: 1 },
-  label: { fontSize: 12 },
-  value: { fontSize: 14, fontWeight: '600', marginTop: 6 },
-  divider: { height: 1, marginVertical: 15 },
-  disclaimer: { fontSize: 11, textAlign: 'center', marginTop: 20 },
+  painel: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12 },
+  campo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10, borderBottomWidth: 1 },
+  rotulo: { flex: 1, fontSize: 14, lineHeight: 20 },
+  input: { width: 84, borderWidth: 1, borderRadius: 6, paddingHorizontal: 8, paddingVertical: 6, fontSize: 14, fontFamily: MONO, textAlign: 'right' },
+  mono: { fontFamily: MONO, fontSize: 13 },
 });

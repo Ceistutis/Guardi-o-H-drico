@@ -1,78 +1,55 @@
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { Colors } from '@/constants/theme';
+import { Cabecalho, Grade, Grafico, Instrumento, MONO, Nota, Secao, Tela, hora, num, useColors } from '@/components/gh';
+import { useTelemetry } from '@/hooks/use-telemetry';
 
-const history = [
-  { id: '1', time: '14:30', flow: '0,0 L/min', volume: '18,7 L' },
-  { id: '2', time: '14:25', flow: '1,8 L/min', volume: '18,7 L' },
-  { id: '3', time: '14:20', flow: '2,4 L/min', volume: '15,2 L' },
-  { id: '4', time: '14:15', flow: '0,0 L/min', volume: '12,8 L' },
-];
+export default function ConsumoScreen() {
+  const d = useTelemetry();
+  const c = useColors();
+  const leituras = d.history;
+  const media = leituras.length ? leituras.reduce((s, r) => s + r.flow, 0) / leituras.length : 0;
+  const pico = Math.max(0, ...leituras.map((r) => r.flow));
 
-export default function HistoryScreen() {
-  const scheme = useColorScheme();
-  const c = Colors[scheme === 'dark' ? 'dark' : 'light'];
   return (
-    <ScrollView
-      style={[styles.container, { backgroundColor: c.background }]}
-      contentContainerStyle={styles.content}
-    >
-      <Text style={[styles.title, { color: c.text }]}>Histórico</Text>
-      <Text style={[styles.subtitle, { color: c.textSecondary }]}>
-        Leituras recentes de consumo de água.
-      </Text>
+    <Tela>
+      <Cabecalho device={d} titulo="Consumo" />
+      <Grade>
+        <Instrumento rotulo="VOLUME DA SESSÃO" valor={num(d.sessionVolume)} unidade="L"
+          detalhe={`alerta em ${num(d.cfg.limiteConsumo, 0)} L`} barra={d.sessionVolume / d.cfg.limiteConsumo} />
+        <Instrumento rotulo="VAZÃO ATUAL" valor={num(d.flowRate)} unidade="L/min" />
+        <Instrumento rotulo="MÉDIA · 10 min" valor={num(media)} unidade="L/min" detalhe={`${leituras.length} amostras`} />
+        <Instrumento rotulo="PICO · 10 min" valor={num(pico)} unidade="L/min"
+          detalhe={`máx. do circuito ${num(d.cfg.vazaoMax, 1)} L/min`} barra={pico / d.cfg.vazaoMax} />
+      </Grade>
 
-      <View style={styles.summary}>
-        <Text style={[styles.label, { color: c.textSecondary }]}>
-          Volume da sessão
-        </Text>
-        <Text style={styles.value}>18,7 litros</Text>
-        <Text style={styles.note}>Dados ilustrativos</Text>
-      </View>
+      <Secao>VAZÃO · ÚLTIMOS 10 min · AMOSTRA A CADA 10 s</Secao>
+      <Grafico valores={leituras.map((r) => r.flow).reverse()} limiar={d.cfg.limiteVazao} />
 
-      <Text style={[styles.sectionTitle, { color: c.text }]}>
-        Últimas leituras
-      </Text>
-
-      {history.map((item) => (
-        <View
-          key={item.id}
-          style={[
-            styles.row,
-            { backgroundColor: c.backgroundElement, borderColor: c.border },
-          ]}
-        >
-          <View style={styles.timeBlock}>
-            <Text style={[styles.time, { color: c.text }]}>{item.time}</Text>
-            <Text style={[styles.label, { color: c.textSecondary }]}>Hoje</Text>
+      <Secao>AMOSTRAS</Secao>
+      {leituras.length === 0 ? <Nota>As amostras aparecem a cada 10 segundos.</Nota> : (
+        <View style={[styles.tabela, { borderColor: c.border, backgroundColor: c.backgroundElement }]}>
+          <View style={[styles.linha, { borderColor: c.border }]}>
+            {['HORA', 'VAZÃO L/min', 'VOLUME L'].map((t) => (
+              <Text key={t} style={[styles.th, { color: c.textSecondary }]}>{t}</Text>
+            ))}
           </View>
-          <View style={styles.reading}>
-            <Text style={[styles.label, { color: c.textSecondary }]}>Vazão</Text>
-            <Text style={[styles.readingValue, { color: c.text }]}>{item.flow}</Text>
-          </View>
-          <View style={styles.reading}>
-            <Text style={[styles.label, { color: c.textSecondary }]}>Volume</Text>
-            <Text style={[styles.readingValue, { color: c.text }]}>{item.volume}</Text>
-          </View>
+          {leituras.slice(0, 20).map((r) => (
+            <View key={r.at} style={[styles.linha, { borderColor: c.border }]}>
+              <Text style={[styles.td, { color: c.text }]}>{hora(r.at)}</Text>
+              <Text style={[styles.td, { color: c.text }]}>{num(r.flow)}</Text>
+              <Text style={[styles.td, { color: c.text }]}>{num(r.volume)}</Text>
+            </View>
+          ))}
         </View>
-      ))}
-    </ScrollView>
+      )}
+      <Nota>O consumo diário fica gravado no painel do computador (SQLite).</Nota>
+    </Tela>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F7FC' },
-  content: { padding: 22, paddingTop: 30 },
-  title: { fontSize: 28, fontWeight: '700' },
-  subtitle: { marginTop: 8, marginBottom: 24 },
-  summary: { backgroundColor: '#153450', borderRadius: 20, padding: 22, marginBottom: 28 },
-  label: { fontSize: 11 },
-  value: { color: '#FFFFFF', fontSize: 27, fontWeight: '700', marginTop: 8 },
-  note: { color: '#C6D8E8', fontSize: 11, marginTop: 8 },
-  sectionTitle: { fontSize: 17, fontWeight: '700', marginBottom: 14 },
-  row: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 14, marginBottom: 10, borderWidth: 1 },
-  timeBlock: { width: 58 },
-  time: { fontWeight: '700', fontSize: 13 },
-  reading: { flex: 1, marginLeft: 8 },
-  readingValue: { fontSize: 12, fontWeight: '600', marginTop: 5 },
+  tabela: { borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
+  linha: { flexDirection: 'row', paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1 },
+  th: { flex: 1, fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+  td: { flex: 1, fontFamily: MONO, fontSize: 13 },
 });

@@ -2,11 +2,11 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 
+import { useTema } from '@/hooks/use-tema';
 import { Colors } from '@/constants/theme';
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
+  const colors = Colors[useTema() === 'escuro' ? 'dark' : 'light'];
 
   return (
     <NativeTabs
@@ -22,7 +22,7 @@ export default function AppTabs() {
       }}
     >
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Início</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Painel</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf="house.fill"
           md="home"
@@ -30,7 +30,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="alerts">
-        <NativeTabs.Trigger.Label>Alertas</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Eventos</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf="bell.fill"
           md="notifications"
@@ -38,7 +38,7 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="history">
-        <NativeTabs.Trigger.Label>Histórico</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Consumo</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           sf="chart.bar.fill"
           md="bar_chart"
@@ -46,10 +46,10 @@ export default function AppTabs() {
       </NativeTabs.Trigger>
 
       <NativeTabs.Trigger name="device">
-        <NativeTabs.Trigger.Label>Dispositivo</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Parâmetros</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
-          sf="sensor.fill"
-          md="sensors"
+          sf="gearshape.fill"
+          md="settings"
         />
       </NativeTabs.Trigger>
     </NativeTabs>

@@ -1,75 +1,48 @@
+import { StyleSheet, Text, View } from 'react-native';
 
-import { ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { Colors } from '@/constants/theme';
+import {
+  Cabecalho, Estado, MONO, Nota, Secao, Tela, hora, horaEvento, humano, tipoEvento, useColors, useCor,
+} from '@/components/gh';
+import { useTelemetry } from '@/hooks/use-telemetry';
 
-const alerts = [
-  {
-    id: '1',
-    title: 'Nenhum vazamento detectado',
-    description: 'O sistema não identificou ocorrências no momento.',
-    time: 'Agora',
-    severity: 'NORMAL',
-  },
-];
-
-export default function AlertsScreen() {
-  const scheme = useColorScheme();
-  const c = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
+export default function EventosScreen() {
+  const d = useTelemetry();
+  const c = useColors();
+  const COR = useCor();
   return (
-  <ScrollView
-    style={[styles.container, { backgroundColor: c.background }]}
-    contentContainerStyle={styles.content}
-  >
-    <Text style={[styles.title, { color: c.text }]}>
-      Alertas
-    </Text>
-
-    <Text style={[styles.subtitle, { color: c.textSecondary }]}>
-      Acompanhe as ocorrências do seu sistema hídrico.
-    </Text>
-
-    {alerts.map((alert) => (
-      <View
-        key={alert.id}
-        style={[
-          styles.card,
-          {
-            backgroundColor: c.backgroundElement,
-            borderColor: c.border,
-          },
-        ]}
-      >
-        <Text style={[styles.badge, { color: c.primary }]}>
-          ✓ Sistema normal
-        </Text>
-
-        <Text style={[styles.cardTitle, { color: c.text }]}>
-          {alert.title}
-        </Text>
-
-        <Text style={[styles.description, { color: c.textSecondary }]}>
-          {alert.description}
-        </Text>
-
-        <Text style={[styles.time, { color: c.textSecondary }]}>
-          {alert.time}
-        </Text>
-      </View>
-    ))}
-  </ScrollView>
-);
-
+    <Tela>
+      <Cabecalho device={d} titulo="Registro de eventos" />
+      <Estado device={d} />
+      <Secao>HISTÓRICO DESDE QUE O APP ABRIU · MAIS RECENTE PRIMEIRO</Secao>
+      {d.events.length === 0 ? (
+        <Nota>Nenhum evento registrado.</Nota>
+      ) : (
+        <View style={[styles.tabela, { borderColor: c.border, backgroundColor: c.backgroundElement }]}>
+          {d.events.map((e) => {
+            const [tom, tipo] = tipoEvento(e.message);
+            return (
+              <View key={e.id} style={[styles.linha, { borderColor: c.border }]}>
+                <View style={styles.cab}>
+                  <Text style={[styles.hora, { color: c.text }]}>{hora(horaEvento(d, e.uptimeS))}</Text>
+                  <View style={[styles.ponto, { backgroundColor: COR[tom] }]} />
+                  <Text style={[styles.tipo, { color: c.textSecondary }]}>{tipo}</Text>
+                </View>
+                <Text style={[styles.texto, { color: c.text }]}>{humano(e.message)}</Text>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </Tela>
+  );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F3F7FC' },
-  content: { padding: 22, paddingTop: 30 },
-  title: { fontSize: 28, fontWeight: '700', color: '#153450' },
-  subtitle: { color: '#75869A', marginTop: 8, marginBottom: 24, lineHeight: 20 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, borderWidth: 1, borderColor: '#E6EDF5' },
-  badge: { color: '#16845B', fontWeight: '700', fontSize: 12, marginBottom: 14 },
-  cardTitle: { color: '#153450', fontSize: 16, fontWeight: '700' },
-  description: { color: '#75869A', fontSize: 13, lineHeight: 20, marginTop: 8 },
-  time: { color: '#9AA8B8', fontSize: 11, marginTop: 14 },
+  tabela: { borderWidth: 1, borderRadius: 8, overflow: 'hidden' },
+  linha: { paddingHorizontal: 12, paddingVertical: 10, borderBottomWidth: 1 },
+  cab: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hora: { fontFamily: MONO, fontSize: 12 },
+  ponto: { width: 8, height: 8, borderRadius: 4, marginLeft: 4 },
+  tipo: { fontSize: 10, fontWeight: '700', letterSpacing: 0.8 },
+  texto: { fontSize: 14, lineHeight: 20, marginTop: 4 },
 });

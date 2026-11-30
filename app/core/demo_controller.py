@@ -1,3 +1,4 @@
+"""Controle da demonstração: relógio, pausa e escolha de cenário da bancada simulada."""
 from datetime import datetime, timezone
 import time
 from app.adapters.mock_source import MockTelemetrySource

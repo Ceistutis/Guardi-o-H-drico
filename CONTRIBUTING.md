@@ -17,6 +17,15 @@
 - Diferencie testes simulados de validação física na bancada.
 - Registre versão do código, condições e resultado dos ensaios.
 
+## Antes de abrir o pull request
+
+- Painel: `.\.venv\Scripts\python.exe -m unittest` (todos os testes devem passar).
+- App: `npx tsc --noEmit` dentro de `mobile/`.
+- Firmware: compilar sem avisos (`arduino-cli compile --fqbn esp32:esp32:esp32 --warnings default firmware/GuardiaoHidrico`)
+  nos dois modos (`MODO_SIMULACAO 0` e `1`).
+- Mudou a API do ESP32? Atualize [docs/api_esp32.md](docs/api_esp32.md) e os três clientes (página embarcada,
+  `app/adapters/esp_http_source.py` e `mobile/src/hooks/use-telemetry.ts`).
+
 ## Configurações locais
 
 Credenciais, senhas de Wi-Fi, tokens e configurações locais devem ficar fora do Git.

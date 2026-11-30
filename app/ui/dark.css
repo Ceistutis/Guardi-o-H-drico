@@ -1,0 +1,29 @@
+:root { --gh-ink:#E5E7EB; --gh-mut:#94A3B8; --gh-line:#2A3441; --gh-panel:#151B23;
+        --gh-ok:#22C55E; --gh-info:#60A5FA; --gh-warn:#F59E0B; --gh-bad:#F87171; --gh-off:#64748B; }
+.stApp, header[data-testid="stHeader"] { background:#0D1117 !important; }
+.stApp, .stApp p, .stApp label, .stApp span, .stApp li, [data-testid="stCaptionContainer"],
+[data-testid="stWidgetLabel"] * { color:#CBD5E1; }
+.stApp h1, .stApp h2, .stApp h3, .stApp h4 { color:#E5E7EB; }
+.stButton button, .stFormSubmitButton button, .stDownloadButton button {
+  background:#151B23; color:#E5E7EB; border-color:#2A3441; }
+.stButton button[kind="primary"], .stFormSubmitButton button[kind="primaryFormSubmit"] {
+  background:#0E7490; border-color:#0E7490; color:#fff; }
+.stButton button:disabled { background:#11161D; color:#4B5563; }
+input, textarea, [data-baseweb="input"], [data-baseweb="input"] > div, [data-baseweb="select"] > div,
+[data-testid="stNumberInputContainer"] { background:#151B23 !important; color:#E5E7EB !important; border-color:#2A3441 !important; }
+[data-testid="stNumberInput"] button { background:#1B232D; color:#CBD5E1; }
+[data-testid="stForm"] { border-color:#2A3441; }
+[data-baseweb="tab-list"] { border-color:#2A3441; } [data-baseweb="tab"] p { color:#94A3B8; }
+[aria-selected="true"][data-baseweb="tab"] p { color:#22D3EE; }
+[data-baseweb="tab-border"] { background:#2A3441; }
+.gh-state.gh-warn, .gh-arm.off { background:#221B0F; border-color:#5B4614; }
+.gh-state.gh-bad { background:#231313; }
+.gh-state, .gh-state.gh-ok, .gh-state.gh-info { border-color:var(--gh-line); }
+.gh-state.gh-ok { border-left-color:var(--gh-ok); } .gh-state.gh-info { border-left-color:var(--gh-info); }
+.gh-state.gh-warn { border-left-color:var(--gh-warn); } .gh-state.gh-bad { border-left-color:var(--gh-bad); }
+.gh-bar { background:#222B36; }
+.gh-log td { border-color:#1E2630; }
+.gh-link.on span { box-shadow:0 0 0 3px #22C55E22; }
+.stButton button:disabled, .stButton button[kind="primary"]:disabled {
+  background:#11161D !important; border-color:#1E2630 !important; }
+.stButton button:disabled *, .stFormSubmitButton button:disabled * { color:#4B5563 !important; }
